@@ -16,23 +16,44 @@ struct forwardResult {
     float output;
 };
 struct dTModel {
-    std::vector<float> weights1;
-    std::vector<float> weights2;
-    std::vector<float> weights3;
-    std::vector<float> biases;
+    std::vector<std::vector<std::vector<float>>> weights;
+    std::vector<std::vector<float>> biases;
+    std::vector<std::size_t> architecture;
+
 };
 
 //вспомогательные функции
 
+
+//главная функция модели
 dTModel createModel() {
     dTModel model;
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
-    model.weights1 = {dist(gen), dist(gen)};
-    model.weights2 = {dist(gen), dist(gen)};
-    model.weights3 = {dist(gen), dist(gen)};
-    model.biases = {dist(gen), dist(gen), dist(gen)};
+    ///
+     model.architecture={2,2,1};
+    ///
+    for (std::size_t layer=1; layer<model.architecture.size(); ++layer) {
+        std::vector<float> layerBiases;
+        for (std::size_t neuron=0; neuron<model.architecture[layer]; ++neuron) {
+            layerBiases.push_back(dist(gen));
+        }
+        model.biases.push_back(layerBiases);
+    }
+    ///
+    for (std::size_t layer=1; layer<model.architecture.size(); layer++) {
+        std::vector<std::vector<float>> layerWeights;
+        for (std::size_t neuron=0; neuron<model.architecture[layer]; ++neuron) {
+            std::vector<float> neuronWeights;
+            for (std::size_t w = 0; w<model.architecture[layer-1]; ++w) {
+                neuronWeights.push_back(dist(gen));
+            }
+            layerWeights.push_back(neuronWeights);
+        }
+        model.weights.push_back(layerWeights);
+    }
+    ///
     return model;
 }
 float sigmoidActivation(float x) {

@@ -11,19 +11,14 @@ struct Data {
     float target;
 };
 struct forwardResult {
-    float z1;
-    float z2;
-    float output;
+    std::vector<std::vector<float>>activations;
 };
 struct dTModel {
     std::vector<std::vector<std::vector<float>>> weights;
     std::vector<std::vector<float>> biases;
     std::vector<std::size_t> architecture;
-
 };
-
 //вспомогательные функции
-
 
 //главная функция модели
 dTModel createModel() {
@@ -75,21 +70,28 @@ float neuronForward(
     return sigmoidActivation(sum);
 }
 forwardResult forwardPass(const std::vector<float>& inputs, const dTModel& model){
-
-    float z1 = neuronForward(inputs, model.weights1, model.biases[0]);
-    float z2 = neuronForward(inputs, model.weights2, model.biases[1]);
-    std::vector<float> resHiNeu = {z1, z2};
-    float output = neuronForward(resHiNeu, model.weights3, model.biases[2]);
-    forwardResult res = {z1, z2, output};
-    return res;
+    forwardResult result;
+    result.activations.push_back(inputs);
+    for (std::size_t layer=0; layer<model.weights.size(); ++layer) {
+        std::vector<float> layerActivations;
+        for (std::size_t neuron=0; neuron<model.architecture[layer+1]; ++neuron) {
+            float activation = neuronForward(result.activations[layer],model.weights[layer][neuron],
+                model.biases[layer][neuron]);
+            layerActivations.push_back(activation);
+        }
+        result.activations.push_back(layerActivations);
+    }
+    return result;
 }
+
 int fpErr(const std::vector<Data>& data, const dTModel& model) {
     int eval_errors = 0;
     for (const Data&sample: data) {
         const auto &inputs = sample.inputs;
         float target = sample.target;
         forwardResult fResult = forwardPass(inputs, model);
-        if (std::round(fResult.output)!=target) {eval_errors++;}
+        float output = fResult.activations.back()[0];
+        if (std::round(output)!=target) {eval_errors++;}
     }
     return eval_errors;
 }
@@ -110,36 +112,46 @@ int main() {
             float target = sample.target;
             forwardResult fResult = forwardPass(inputs,model);
             // - здесь начинается backpropagation
-            float delta3 = (target - fResult.output)*pErrFun(fResult.output);
-            float old_w30= model.weights3[0];
-            float old_w31= model.weights3[1];
+            std::vector<std::vector<float>> deltas(model.weights.size());
+            std::size_t lastLayer = model.weights.size()-1;
+            deltas[lastLayer].resize(model.architecture.back());
+            float output = fResult.activations.back()[0];
+            deltas[lastLayer][0] = (target - output)*pErrFun(output);
 
-            float delta1 = pErrFun(fResult.z1)*old_w30*delta3;
-            float delta2 = pErrFun(fResult.z2)*old_w31*delta3;
-
+            for (size_t layer = lastLayer; layer > 0; --layer) {
+                deltas[layer-1].resize(model.architecture[layer]);
+                for (size_t neuron = 0; neuron < model.architecture[layer]; ++neuron) {
+                    float sumHLErr = 0.0f;
+                    for (size_t nextNeuron = 0; nextNeuron < model.architecture[layer+1]; ++nextNeuron) {
+                    sumHLErr += model.weights[layer][nextNeuron][neuron] * deltas[layer][nextNeuron];
+                    }
+                deltas[layer-1][neuron] = sumHLErr * pErrFun(fResult.activations[layer][neuron]);
+                }
+            }
             //обновляем веса
-            std::vector<float> mainDelta = {delta1, delta2, delta3};
-            for (std::size_t i=0; i<model.weights1.size(); i++) {
-                model.weights1[i] += lr*mainDelta[0] * inputs[i];
+            for (size_t layer = 0; layer < model.weights.size(); ++layer) {
+                for (size_t neuron = 0; neuron < model.architecture[layer+1]; ++neuron){
+                    for(size_t w=0; w<model.weights[layer][neuron].size(); ++w) {
+                model.weights[layer][neuron][w] += lr*deltas[layer][neuron]*fResult.activations[layer][w];
             }
-            for (std::size_t i=0; i<model.weights2.size(); i++) {
-                model.weights2[i] += lr*mainDelta[1] * inputs[i];
-            }
-            std::vector<float> resHiNeu = {fResult.z1, fResult.z2};
-            for (std::size_t i=0; i<model.weights3.size(); i++) {
-                model.weights3[i] += lr*mainDelta[2] * resHiNeu[i];
-            }
-            for (std::size_t i=0; i<model.biases.size(); i++) {
-                model.biases[i] += lr*mainDelta[i];
-            }
-        }
+            model.biases[layer][neuron]+=lr*deltas[layer][neuron];}
+             }}
         eval_errors = fpErr(data,model);
         if (epochs%1000==0) {
             std::cout<<"Epoch: "<<epochs<<"\n";
             std::cout<<"Errors: "<<eval_errors<<"\n";
-            std::cout<<"w1= "<<model.weights1[0]<<" b1= "<<model.biases[0]<<"\n";
-            std::cout<<"w2= "<<model.weights2[0]<<" b2= "<<model.biases[1]<<"\n";
-            std::cout<<"w3= "<<model.weights3[0]<<" b3= "<<model.biases[2]<<"\n";
+
+            for (size_t layer = 0; layer < model.weights.size(); ++layer) {
+                for (size_t neuron = 0; neuron < model.architecture[layer + 1]; ++neuron) {
+                    std::cout << "Layer " << layer << ", Neuron " << neuron << ": ";
+
+                    for (size_t w = 0; w < model.weights[layer][neuron].size(); ++w) {
+                        std::cout << "w" << w << " = " << model.weights[layer][neuron][w] << " ";
+                    }
+
+                    std::cout << "bias = " << model.biases[layer][neuron] << "\n";
+                }
+            }
         }
     }
     std::cout << "========================\n";
@@ -150,9 +162,9 @@ int main() {
         const auto& inputs = sample.inputs;
         float target = sample.target;
         forwardResult fResult = forwardPass(inputs,model);
-        int prediction = static_cast<int>(std::round(fResult.output));
+        int prediction = static_cast<int>(std::round(fResult.activations.back()[0]));
         std::cout << "Input:    [" << inputs[0] << ", " << inputs[1] << "]\n";
-        std::cout << "Output:   " << fResult.output << "\n";
+        std::cout << "Output:   " << fResult.activations.back()[0] << "\n";
         std::cout << "Predict:  " << prediction << "\n";
         std::cout << "Target:   " << target << "\n";
         std::cout << "Result:   " << (prediction == static_cast<int>(target) ? "OK" : "ERR") << "\n";

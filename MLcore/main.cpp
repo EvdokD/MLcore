@@ -5,7 +5,11 @@
 #include <stdexcept>
 #include <chrono>
 #include <algorithm>
+#include <filesystem>
 #include <fstream>
+#include <string>
+#include <iomanip>
+#include<limits>
 // Блок структур
 
 struct Data {
@@ -58,20 +62,15 @@ dTModel createModel(const std::vector<std::size_t>& architecture) {
     // Инициализация весов
     for (std::size_t layer = 1; layer < model.architecture.size(); ++layer) {
         std::vector<std::vector<float>> layerWeights;
-
         for (std::size_t neuron = 0; neuron < model.architecture[layer]; ++neuron) {
             std::vector<float> neuronWeights;
-
             for (std::size_t w = 0; w < model.architecture[layer - 1]; ++w) {
                 neuronWeights.push_back(dist(gen));
             }
-
             layerWeights.push_back(neuronWeights);
         }
-
         model.weights.push_back(layerWeights);
     }
-
     return model;
 }
 
@@ -84,7 +83,6 @@ float sigmoidActivation(float x) {
 float pErrFun(float y) {
     return y * (1 - y);
 }
-
 // Прямой проход одного нейрона
 float neuronForward(
     const std::vector<float>& inputs,
@@ -104,7 +102,7 @@ float neuronForward(
     return sigmoidActivation(sum);
 }
 
-// Прямое распространение по сети
+// Обратное распространение по сети
 forwardResult forwardPass(
     const std::vector<float>& inputs,
     const dTModel& model
@@ -239,9 +237,87 @@ void trainModel(
         }
     }
 }
-void saveModel(const dTModel& model, const std::string& path) {}
-void loadModel(const std::string& path) {}
-// Точка входа
+void saveModel(const dTModel& model, const std::string& path) {
+    //блок проверок
+    std::ofstream file(path);
+    if (file.is_open()==false) {
+        throw std::runtime_error("Cannot open model file: " + path);
+    }
+    // структура файла
+    file<<"MLCORE 1\n";
+    file<<model.architecture.size()<<"\n";
+    for (std::size_t neurons : model.architecture) {
+        file<<neurons<<"\n";
+    }
+    //вывод весов
+    file << std::setprecision(std::numeric_limits<float>::max_digits10);
+    for (const auto& layerWeights : model.weights) {
+        for (const auto& neuronWeights : layerWeights) {
+            for (float weight : neuronWeights) {
+                file << weight << " ";
+            }
+            file << "\n";
+        }
+    }
+    // вывод смещений
+    for (const auto&layerBiases: model.biases) {
+        for (const auto& bias: layerBiases) {
+            file << bias << " ";
+        }
+        file<<"\n";
+    }
+    file.flush();
+    if (!file) {
+        throw std::runtime_error("Cannot write model file: " + path);
+    }
+}
+dTModel loadModel(const std::string& path) {
+    //блок проверок
+    std::ifstream file(path);
+    if (file.is_open()==false) {
+        throw std::runtime_error("Cannot open model file: " + path);
+    }
+    std::string magic;
+    int version = 0;
+    file >> magic>>version;
+    if (!file) {
+        throw std::runtime_error("Cannot read model harder: " + path);
+    }
+    if (magic != "MLCORE") {throw std::runtime_error("No MLCORE file");}
+    if (version != 1) {throw std::runtime_error("Invalid MLCORE version");}
+    int layerCount = 0;
+    file >> layerCount;
+    if (!file || layerCount < 2) {
+        throw std::runtime_error("Invalid number of layers");
+    }
+    // запишем вектор в который будут сгружаться слои из файла
+    std::vector<std::size_t> architecture;
+    for (int layer = 0; layer < layerCount; ++layer) {
+        int neurons =0;
+        file >> neurons;
+        if (!file||neurons<=0)
+            {throw std::runtime_error("Error reading architecture");}
+        architecture.push_back(static_cast<std::size_t>(neurons));
+    }
+    dTModel model = createModel(architecture);
+    for (auto& layerWeights : model.weights) {
+        for (auto& neuronWeights : layerWeights) {
+            for (float& weight : neuronWeights) {
+                file >> weight;
+                if (!file){throw std::runtime_error("Error reading weights: " + path);}
+            }
+        }
+    }
+    for (auto&layerBiases: model.biases) {
+        for (auto& bias: layerBiases) {
+            file >> bias;
+            if (!file) {
+                throw std::runtime_error("Error reading biases: " + path);
+            }
+        }
+    }
+    return model;
+}
 int main() {
     auto start = std::chrono::steady_clock::now();
 
@@ -255,8 +331,10 @@ int main() {
 
     // Создание и обучение модели
     dTModel model = createModel({2, 4, 2});
-    trainModel(model, data, 0.5f, 10000);
-
+    trainModel(model, data, 0.5f,
+        10000);
+    saveModel(model, "model.txt");
+    model = loadModel("model.txt");
     // Результаты
     std::cout << "========================\n";
     std::cout << "        RESULTS\n";

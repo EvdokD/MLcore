@@ -8,6 +8,7 @@
 #include <iomanip>
 #include<limits>
 #include <fstream>
+
 //  основная функция модели
 dTModel createModel(const std::vector<std::size_t>& architecture) {
     if (architecture.size() < 2) {

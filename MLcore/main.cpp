@@ -6,10 +6,10 @@
 #include <iterator>
 #include <string>
 #include <vector>
+#include "mnist.h"
 
 int main() {
     const auto start = std::chrono::steady_clock::now();
-
     const std::vector<Data> data = {
         {{0, 0}, {1, 0}},
         {{0, 1}, {0, 1}},
@@ -22,7 +22,18 @@ int main() {
     while (std::getline(readme, line) && !line.empty()) {
         std::cout << line << '\n';
     }
-
+    std::ifstream images("data/mnist/train-images.idx3-ubyte",
+        std::ios::binary);
+    if (!images.is_open()) {throw std::runtime_error("failed to open img MNIST file");}
+    //читаем файлы
+    const auto magic = readUint32BE(images);
+    const auto count = readUint32BE(images);
+    const auto rows= readUint32BE(images);
+    const auto cols = readUint32BE(images);
+    std::cout << magic << '\n'
+              << count << '\n'
+              << rows  << '\n'
+              << cols  << '\n';
     int mode = 0;
     std::cout << "1 - Train, 2 - Load\n";
     std::cin >> mode;

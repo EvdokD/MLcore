@@ -138,7 +138,8 @@ void trainModel(
     dTModel& model,
     const std::vector<Data>& data,
     float lr,
-    int epochs
+    int epochs,
+    const std::function<void(int)>& onEpochComplete
 ) {
     for (int epoch = 1; epoch <= epochs; ++epoch) {
         for (const Data& sample : data) {
@@ -213,6 +214,9 @@ void trainModel(
                               << model.biases[layer][neuron] << "\n";
                 }
             }
+        }
+        if (onEpochComplete) {
+            onEpochComplete(epoch);
         }
     }
 }

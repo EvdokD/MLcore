@@ -11,12 +11,6 @@
 #include <future>
 
 int main() {
-    const std::vector<Data> data = {
-        {{0, 0}, {1, 0}},
-        {{0, 1}, {0, 1}},
-        {{1, 0}, {0, 1}},
-        {{1, 1}, {1, 0}}
-    };
 
     std::ifstream readme("README.md");
     std::string line;
@@ -71,11 +65,7 @@ int main() {
 
     int correct = 0;
     for (const Data& sample : checkData) {
-        const auto result = forwardPass(sample.inputs, digitModel);
-        const auto& outputs = result.activations.back();
-
-        const auto prediction = std::distance(
-            outputs.begin(), std::max_element(outputs.begin(), outputs.end()));
+        const int prediction = predictDigit(sample.inputs, digitModel);
         const auto target = std::distance(
             sample.targets.begin(),
             std::max_element(sample.targets.begin(), sample.targets.end()));

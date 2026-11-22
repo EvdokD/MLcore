@@ -4,6 +4,9 @@
 #include "mnist.h"
 #include <fstream>
 #include <iostream>
+#include <algorithm>
+#include <iterator>
+
 std::uint32_t readUint32BE(std::istream& file) {
     std::uint32_t value = 0;
     for (int i=1; i<=4; ++i) {
@@ -66,4 +69,12 @@ std::vector<Data>loadMnist(const std::string& imagesPath, const std::string& lab
         mnistData.push_back(sample);
     }
     return mnistData;
+}
+
+int predictDigit(const std::vector<float>& pixels, const dTModel& model) {
+    const auto result = forwardPass(pixels, model);
+    const auto outputs = result.activations.back();
+    const auto best = std::max_element(outputs.begin(),
+        outputs.end());
+    return static_cast<int>(std::distance(outputs.begin(), best));
 }

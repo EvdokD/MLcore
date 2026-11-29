@@ -1,8 +1,14 @@
 #include <windows.h>
-
-#include <windows.h>
+#include <windowsx.h>
 
 LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+    switch (message) {
+        case WM_LBUTTONDOWN: {
+            int xPos = GET_X_LPARAM(lParam);
+
+        }
+    }
+
     if (message == WM_DESTROY) {
         PostQuitMessage(0);
         return 0;

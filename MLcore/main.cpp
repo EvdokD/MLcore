@@ -20,20 +20,20 @@ int main() {
     const auto mnistData = loadMnist(
         "data/mnist/train-images.idx3-ubyte",
          "data/mnist/train-labels.idx1-ubyte",
-                 1200);
+                 60000);
 
     int mode = 0;
     std::cout << "1 - Train, 2 - Load\n";
     std::cin >> mode;
     const auto start = std::chrono::steady_clock::now();
-    const auto split = mnistData.begin() + 1000;
+    const auto split = mnistData.begin() + 50000;
     const std::vector<Data> trainData(mnistData.begin(), split);
     const std::vector<Data> checkData(split, mnistData.end());
 
     dTModel digitModel;
     if (mode == 1) {
-        const int epochs = 15;
-        digitModel = createModel({784, 32, 10});
+        const int epochs = 20;
+        digitModel = createModel({784, 1024, 10});
         std::atomic<int> completedEpochs{0};
         auto training = std::async(std::launch::async, [&] {
 

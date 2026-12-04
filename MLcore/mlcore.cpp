@@ -2,11 +2,10 @@
 #include <stdexcept>
 #include <random>
 #include <cmath>
-#include <iostream>
 #include <algorithm>
-#include<iterator>
+#include <iterator>
 #include <iomanip>
-#include<limits>
+#include <limits>
 #include <fstream>
 
 //  основная функция модели

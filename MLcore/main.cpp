@@ -9,8 +9,35 @@
 #include "mnist.h"
 #include <atomic>
 #include <future>
+#include "conv.h"
+
 
 int main() {
+    std::vector<float> values;
+    const std::vector<float> pixels = {
+        0.0f, 0.0f, 0.0f, 0.9f,
+        0.0f, 0.0f, 0.8f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.7f, 0.0f, 0.0f, 0.0f
+    };
+
+    const std::array<float, 9> filterDiagLDtoRT = {
+        -0.2f, -0.1f,  0.6f,
+        -0.1f,  0.7f, -0.1f,
+         0.6f, -0.1f, -0.2f
+    };
+
+
+    const std::array<float, 9> filterHorizontal = {
+        -0.2f, -0.1f, -0.2f,
+         0.6f,  0.7f,  0.6f,
+        -0.2f, -0.1f, -0.2f
+    };
+
+
+    const std::vector<std::array<float, 9>> filters = {
+        filterDiagLDtoRT, filterHorizontal
+    };
 
     std::ifstream readme("README.md");
     std::string line;
@@ -21,6 +48,17 @@ int main() {
         "data/mnist/train-images.idx3-ubyte",
          "data/mnist/train-labels.idx1-ubyte",
                  60000);
+
+    const auto features = extractFeatures(mnistData[0].inputs, 28, 28, filters);
+    std::cout << "Features: " << features.size() << '\n';
+
+    const auto classifier = createModel({features.size(), 10});
+    const auto pass = forwardPass(features, classifier);
+    const auto& outputs = pass.activations.back();
+
+    for (std::size_t digit = 0; digit < outputs.size(); ++digit) {
+        std::cout << digit << " -> " << outputs[digit] << '\n';
+    }
 
     int mode = 0;
     std::cout << "1 - Train, 2 - Load\n";

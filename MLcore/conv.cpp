@@ -33,28 +33,28 @@ std::vector<float> conv3x3(const std::vector<float>& pixels,
 
 std::vector<float> relu(const std::vector<float>& values) {
     std::vector<float> result;
-    for (std::size_t i = 0; i < 2; i++) {
-        for (std::size_t j = 0; j < 2; j++) {
-            result.push_back(std::max(0.0f, values[i*2+j]));
-        }
+    result.reserve(values.size());
+
+    for (float value : values) {
+        result.push_back(std::max(0.0f, value));
     }
+
     return result;
 }
-
-std::vector<float> maxPool2x2(const std::vector<float>& values,
+PoolResult maxPool2x2(const std::vector<float>& values,
                               std::size_t rows, std::size_t cols) {
-    std::vector<float> result;
+    PoolResult result;
 
     for (std::size_t row = 0; row + 1 < rows; row += 2) {
         for (std::size_t col = 0; col + 1 < cols; col += 2) {
             const std::size_t k = row * cols + col;
+            std::size_t best = k;
+            if (values[k+1] > values[best]){best = k+1;}
+            if (values[k+cols]>values[best]){best = k+cols;}
+            if (values[k + cols + 1] > values[best]) { best = k + cols + 1; }
 
-            const float maximum = std::max({
-                values[k],        values[k + 1],
-                values[k + cols], values[k + cols + 1]
-            });
-
-            result.push_back(maximum);
+            result.values.push_back(values[best]);
+            result.indices.push_back(best);
         }
     }
 
@@ -62,19 +62,20 @@ std::vector<float> maxPool2x2(const std::vector<float>& values,
 }
 
 
-std::vector<float> extractFeatures(
+PoolResult extractFeatures(
     const std::vector<float>& pixels,
     std::size_t rows,
     std::size_t cols,
     const std::vector<std::array<float, 9>>& filters) {
-    std::vector<float> features;
+    PoolResult features;
     for (const auto& weights : filters) {
         const auto resultConv = conv3x3(pixels, rows, cols, weights);
         const auto resultRELU = relu(resultConv);
         const auto pooled = maxPool2x2(resultRELU, rows-2, cols-2);
 
-        for (float value : pooled) {
-            features.push_back(value);
+        for (std::size_t i=0; i <pooled.values.size(); i++) {
+            features.values.push_back(pooled.values[i]);
+            features.indices.push_back(pooled.indices[i]);
         }
     }
     return features;

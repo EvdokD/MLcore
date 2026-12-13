@@ -11,6 +11,21 @@
 #include <future>
 #include "conv.h"
 
+std::vector<float> calcFeatureDeltas(const dTModel& classifier,
+    const std::vector<float>& outputs,
+    const std::vector<float>& targets) {
+    std::vector<float>featureDeltas(classifier.architecture.front(), 0.0f);
+
+    for (std::size_t digit = 0; digit < outputs.size(); ++digit) {
+        const float y = outputs[digit];
+        const float delta = (targets[digit] - y) * y * (1.0f - y);
+        for (std::size_t j = 0; j < featureDeltas.size(); ++j) {
+            featureDeltas[j] += classifier.weights[0][digit][j] * delta;
+        }
+    }
+    return featureDeltas;
+}
+
 
 int main() {
     std::vector<float> values;
@@ -50,10 +65,10 @@ int main() {
                  60000);
 
     const auto features = extractFeatures(mnistData[0].inputs, 28, 28, filters);
-    std::cout << "Features: " << features.size() << '\n';
+    std::cout << "Features: " << features.values.size() << '\n';
 
-    const auto classifier = createModel({features.size(), 10});
-    const auto pass = forwardPass(features, classifier);
+    auto classifier = createModel({features.values.size(), 10});
+    const auto pass = forwardPass(features.values, classifier);
     const auto& outputs = pass.activations.back();
 
     for (std::size_t digit = 0; digit < outputs.size(); ++digit) {
@@ -61,7 +76,7 @@ int main() {
     }
 
     int mode = 0;
-    std::cout << "1 - Train, 2 - Load\n";
+    std::cout << "1 - Train, 2 - Load, 3 - Train on features,  4 - Train ConvNet\n";
     std::cin >> mode;
     const auto start = std::chrono::steady_clock::now();
     const auto split = mnistData.begin() + 50000;
@@ -93,11 +108,77 @@ int main() {
         saveModel(digitModel, "digit-model.txt");
         std::cout <<"Saved\n\n";
 
-
-    } else if (mode == 2) {
+    }
+    else if (mode == 2) {
         digitModel = loadModel("digit-model.txt");
-    } else {
-        std::cerr << "Choose 1 or 2\n";
+    }
+
+    else if (mode == 3) {
+        const std::size_t trainingCount = std::min<std::size_t>(1000, trainData.size());
+        std::vector<Data> featureData;
+        featureData.reserve(trainingCount);
+
+        for (std::size_t i = 0; i < trainingCount; ++i) {
+            const Data& sample = trainData[i];
+            const auto features = extractFeatures(sample.inputs, 28, 28, filters);
+            featureData.push_back({features.values, sample.targets});
+        }
+
+        trainModel(classifier, featureData, 0.1f, 20);
+
+
+        const std::size_t checkCount = std::min<std::size_t>(10, checkData.size());
+        for (std::size_t i = 0; i < checkCount; ++i) {
+            const Data& sample = checkData[i];
+            const auto checkFeatures = extractFeatures(sample.inputs, 28, 28, filters);
+            const int prediction = predictDigit(checkFeatures.values, classifier);
+
+            const auto bestTarget = std::max_element(sample.targets.begin(), sample.targets.end());
+            const auto target = std::distance(sample.targets.begin(), bestTarget);
+
+            std::cout << "Predict: " << prediction << ", Target: " << target << '\n';
+        }
+
+        return 0;
+    }
+    else if (mode == 4) {
+        auto learningFilters = filters;
+        constexpr float learningRate = 0.01f;
+        const auto& sample = trainData.front();
+        const auto features = extractFeatures(sample.inputs, 28, 28, learningFilters);
+        const auto pass = forwardPass(features.values, classifier);
+        const auto deltas = calcFeatureDeltas(classifier, pass.activations.back(), sample.targets);
+
+        constexpr std::size_t featurePerFilter = 13*13;
+
+        for (std::size_t f = 0; f < learningFilters.size(); ++f) {
+            std::array<float, 9> changes{};
+            const std::size_t first = f * featurePerFilter;
+            for (std::size_t j = first; j < first + featurePerFilter; ++j) {
+                if (features.values[j] == 0.0f){continue;}
+                auto winner = features.indices[j];
+                const std::size_t row = winner / 26;
+                const std::size_t col = winner % 26;
+                for (std::size_t dy = 0; dy < 3; ++dy) {
+                    for (std::size_t dx = 0; dx < 3; ++dx) {
+                        const float pixel = sample.inputs[(row + dy) * 28 + (col + dx)];
+                        changes[dy * 3 + dx] += deltas[j] * pixel;
+                    }
+
+
+                }
+            }
+
+            for (std::size_t k = 0; k < changes.size(); ++k) {
+                learningFilters[f][k] += learningRate * changes[k];
+            }
+            std::cout << "Center weight: " << filters[0][4]
+              << " -> " << learningFilters[0][4] << '\n';
+        }
+        return 0;
+    }
+    else {
+        std::cerr << "Choose 1, 2, 3 4 \n";
         return 1;
     }
 

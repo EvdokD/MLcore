@@ -15,13 +15,24 @@ std::vector<float> conv3x3(const std::vector<float>& pixels,
 
 std::vector<float> relu(const std::vector<float>& values);
 
-std::vector<float> maxPool2x2(const std::vector<float>& values,
+
+
+struct PoolResult {
+    std::vector<float> values;
+    std::vector<std::size_t> indices;
+};
+
+
+
+PoolResult maxPool2x2(const std::vector<float>& values,
                                 std::size_t rows, std::size_t cols);
 
-std::vector<float> extractFeatures(
+
+PoolResult extractFeatures(
     const std::vector<float>& pixels,
     std::size_t rows,
     std::size_t cols,
     const std::vector<std::array<float, 9>>& filters);
+
 
 #endif //MLCORE_CONV_H

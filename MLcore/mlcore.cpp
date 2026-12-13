@@ -2,12 +2,12 @@
 #include <stdexcept>
 #include <random>
 #include <cmath>
-#include <iostream>
 #include <algorithm>
-#include<iterator>
+#include <iterator>
 #include <iomanip>
-#include<limits>
+#include <limits>
 #include <fstream>
+
 //  основная функция модели
 dTModel createModel(const std::vector<std::size_t>& architecture) {
     if (architecture.size() < 2) {
@@ -24,7 +24,7 @@ dTModel createModel(const std::vector<std::size_t>& architecture) {
 
     std::random_device rd;
     std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> dist(-1.0f, 1.0f);
+    std::uniform_real_distribution<float> dist(-0.076f, 0.076f);
 
     model.architecture = architecture;
 
@@ -137,7 +137,8 @@ void trainModel(
     dTModel& model,
     const std::vector<Data>& data,
     float lr,
-    int epochs
+    int epochs,
+    const std::function<void(int)>& onEpochComplete
 ) {
     for (int epoch = 1; epoch <= epochs; ++epoch) {
         for (const Data& sample : data) {
@@ -181,6 +182,7 @@ void trainModel(
 
             // Обновление весов и смещений
             for (size_t layer = 0; layer < model.weights.size(); ++layer) {
+                #pragma omp parallel for num_threads(4) if(model.architecture[layer + 1] >= 128)
                 for (size_t neuron = 0; neuron < model.architecture[layer + 1]; ++neuron) {
                     for (size_t w = 0; w < model.weights[layer][neuron].size(); ++w) {
                         model.weights[layer][neuron][w] +=
@@ -193,7 +195,7 @@ void trainModel(
         }
 
         // Статистика обучения
-        if (epoch % 1000 == 0) {
+        /*if (epoch % 1000 == 0) {
             int eval_errors = fpErr(data, model);
             std::cout << "Epoch: " << epoch << "\n";
             std::cout << "Errors: " << eval_errors << "\n";
@@ -212,6 +214,10 @@ void trainModel(
                               << model.biases[layer][neuron] << "\n";
                 }
             }
+        }*/
+
+        if (onEpochComplete) {
+            onEpochComplete(epoch);
         }
     }
 }
